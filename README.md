@@ -38,16 +38,16 @@ Přehled poptávek: dashboard → **Storage & Databases → D1 → finsuria-popt
 SELECT * FROM poptavky ORDER BY id DESC;
 ```
 
-## Zapnutí e-mailů (až bude doména na Cloudflare)
+## E-maily
 
-1. Přidat `finsuria.cz` do Cloudflare a u registrátora (WEDOS) přepnout NS na Cloudflare.
-   **Pozor:** pokud firma používá e-mail na doméně, zkontrolovat, že se přenesly MX/SPF záznamy.
-2. **Compute → Email Service → Email Routing**: zapnout a v *Destination addresses* přidat adresu(y),
-   kam mají poptávky chodit. Příjemce musí kliknout na ověřovací e-mail.
-   (Posílání na ověřené adresy je zdarma i na Free plánu.)
-3. Ve `wrangler.jsonc` odkomentovat `send_email` a doplnit `LEAD_TO` (víc adres oddělit čárkou)
-   a `LEAD_FROM` (např. `web@finsuria.cz`). Adresy v `allowed_destination_addresses` musí odpovídat `LEAD_TO`.
-4. Push → nasadí se. Odpověď na e-mail s poptávkou jde rovnou tazateli (Reply-To).
+Poptávky chodí na **info@finsuria.cz** (odesílatel web@finsuria.cz, „Odpovědět“ jde rovnou tazateli).
+Nastavení je ve `wrangler.jsonc` (`send_email` + `LEAD_TO` / `LEAD_FROM`). Víc adres: oddělit čárkou v `LEAD_TO`
+a doplnit je i do `allowed_destination_addresses`.
+
+## Indexace
+
+`robots.txt`, `sitemap.xml`, canonical, Open Graph náhled (`og.png`) a strukturovaná data jsou v repu.
+www.finsuria.cz se přesměruje na finsuria.cz, adresa *.workers.dev má `noindex`.
 
 ## Turnstile (volitelné)
 
@@ -58,5 +58,4 @@ Bez nich formulář funguje dál, jen bez tohoto ověření.
 ## Co ještě chybí od klienta
 
 - logo / barvy (zatím typografický logotyp „finsuria“ s červenými tečkami)
-- e-mail(y) pro poptávky
 - údaje do patičky (IČO, sídlo, kontakt), případně fotky

@@ -3,16 +3,34 @@
 
   // ---------- Smooth scroll (Lenis) ----------
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const HEADER_OFFSET = -84;
   let lenis = null;
   if (window.Lenis && !reduceMotion) {
     lenis = new window.Lenis({ lerp: 0.1, wheelMultiplier: 1, smoothWheel: true });
+    window.lenis = lenis;
     const raf = (time) => { lenis.raf(time); requestAnimationFrame(raf); };
     requestAnimationFrame(raf);
   }
-  const scrollToEl = (el) => {
-    if (lenis) lenis.scrollTo(el, { offset: HEADER_OFFSET, duration: 1.1 });
-    else el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
+  const headerH = () => document.querySelector(".site-header").offsetHeight;
+  const maxY = () => document.documentElement.scrollHeight - window.innerHeight;
+
+  // Where an anchor lands: the section heading sits just under the header;
+  // #kontakt goes all the way to the bottom of the page.
+  const targetY = (id) => {
+    if (id === "#top") return 0;
+    if (id === "#kontakt") return maxY();
+    const sec = document.querySelector(id);
+    if (!sec) return null;
+    const h = sec.querySelector("h2") || sec;
+    return Math.min(maxY(), Math.max(0, h.getBoundingClientRect().top + window.scrollY - headerH() - 40));
+  };
+  let scrollLock = null; // section id kept active while a click-scroll runs
+  const scrollToId = (id, done) => {
+    const y = targetY(id);
+    if (y === null) return false;
+    const finish = () => { scrollLock = null; onScrollWork(); if (done) done(); };
+    if (lenis) lenis.scrollTo(y, { duration: 1.1, onComplete: finish, force: true });
+    else { window.scrollTo({ top: y, behavior: reduceMotion ? "auto" : "smooth" }); setTimeout(finish, reduceMotion ? 0 : 700); }
+    return true;
   };
   const scrollToY = (y) => {
     if (lenis) lenis.scrollTo(y, { duration: 0.8 });
@@ -22,11 +40,14 @@
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
     const id = a.getAttribute("href");
-    const target = id === "#top" ? document.body : document.querySelector(id);
-    if (!target) return;
+    if (id !== "#top" && !document.querySelector(id)) return;
     e.preventDefault();
-    if (id === "#top") scrollToY(0); else scrollToEl(target);
-    history.replaceState(null, "", id);
+    if (id !== "#top") { scrollLock = id.slice(1); setActive(scrollLock); }
+    scrollToId(id, a.hasAttribute("data-start-form") ? () => {
+      const f = document.getElementById("poptavka");
+      if (f && !f.hidden && f.dataset.current !== "2") f.elements.svj?.focus({ preventScroll: true });
+    } : null);
+    history.replaceState(null, "", id === "#top" ? location.pathname : id);
   });
 
   // ---------- Header & menu ----------
@@ -66,26 +87,46 @@
     }
   }
 
-  // ---------- Menu: highlight the section in view ----------
+  // ---------- Menu: active item with a sliding pill ----------
   const navLinks = [...nav.querySelectorAll('a[href^="#"]')];
-  const sections = navLinks
-    .map((a) => document.querySelector(a.getAttribute("href")))
-    .filter(Boolean);
-  const setCurrent = () => {
-    const line = window.innerHeight * 0.35;
-    let current = null;
-    for (const sec of sections) {
-      const r = sec.getBoundingClientRect();
-      if (r.top <= line && r.bottom > line) current = sec.id;
-    }
-    // bottom of page → last section
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = sections.at(-1)?.id;
+  const sections = navLinks.map((a) => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  const pill = document.createElement("span");
+  pill.className = "nav-pill";
+  pill.setAttribute("aria-hidden", "true");
+  nav.prepend(pill);
+  let activeId = null;
+  const placePill = () => {
+    const a = navLinks.find((l) => l.getAttribute("href") === `#${activeId}`);
+    if (!a || !a.offsetWidth) { pill.style.opacity = "0"; return; }
+    pill.style.opacity = a.classList.contains("nav-cta") ? "0" : "1";
+    pill.style.transform = `translate(${a.offsetLeft}px, ${a.offsetTop}px)`;
+    pill.style.width = `${a.offsetWidth}px`;
+    pill.style.height = `${a.offsetHeight}px`;
+  };
+  function setActive(id) {
+    if (id === activeId) return;
+    activeId = id;
     navLinks.forEach((a) => {
-      const on = a.getAttribute("href") === `#${current}`;
+      const on = a.getAttribute("href") === `#${id}`;
       a.classList.toggle("is-current", on);
       if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
     });
+    placePill();
+  }
+  const setCurrent = () => {
+    if (scrollLock) return;
+    const line = headerH() + 140;
+    let current = null;
+    for (const sec of sections) {
+      const h = sec.querySelector("h2") || sec;
+      if (h.getBoundingClientRect().top <= line) current = sec.id;
+    }
+    if (window.scrollY >= maxY() - 4) current = sections.at(-1)?.id;
+    setActive(current);
   };
+  toggle.addEventListener("click", () => requestAnimationFrame(placePill));
+  window.addEventListener("resize", placePill);
+  document.fonts?.ready.then(placePill);
 
   // ---------- Process timeline fills as you scroll ----------
   const stepsList = document.querySelector(".steps");
@@ -191,6 +232,15 @@
   });
   phoneReq.hidden = !prefersPhone();
 
+  // segmented control: sliding pill follows the checked option
+  const seg = form.querySelector(".segmented");
+  const segSync = () => {
+    const i = [...seg.querySelectorAll("input")].findIndex((r) => r.checked);
+    seg.style.setProperty("--seg-i", String(Math.max(0, i)));
+  };
+  seg.addEventListener("change", segSync);
+  segSync();
+
   form.querySelector("[data-next]").addEventListener("click", () => { if (validate(1)) showStep(2); });
   form.querySelector("[data-back]").addEventListener("click", () => showStep(1));
   // Enter in step 1 text input moves on instead of submitting
@@ -200,13 +250,6 @@
       if (validate(1)) showStep(2);
     }
   });
-
-  // Hero / nav CTA focuses the form
-  document.querySelectorAll("[data-start-form]").forEach((a) =>
-    a.addEventListener("click", () => setTimeout(() => {
-      if (form.dataset.current !== "2" && !form.hidden) form.elements.svj?.focus({ preventScroll: true });
-    }, 450))
-  );
 
   // ---------- Turnstile (optional, configured on the server) ----------
   let configPromise = null;
@@ -313,6 +356,7 @@
   done.querySelector("[data-reset]").addEventListener("click", () => {
     form.reset();
     phoneReq.hidden = !prefersPhone();
+    segSync();
     done.hidden = true;
     form.hidden = false;
     if (turnstileWidget !== null && window.turnstile) window.turnstile.reset(turnstileWidget);

@@ -39,7 +39,20 @@ export default {
 
     if (url.pathname.startsWith("/api/")) return json({ ok: false, error: "Nenalezeno." }, 404);
 
-    return env.ASSETS.fetch(request);
+    // www → hlavní doména
+    if (url.hostname === "www.finsuria.cz") {
+      url.hostname = "finsuria.cz";
+      return Response.redirect(url.toString(), 301);
+    }
+
+    const res = await env.ASSETS.fetch(request);
+    // dočasná adresa *.workers.dev se nemá indexovat (duplicita k finsuria.cz)
+    if (url.hostname.endsWith(".workers.dev")) {
+      const out = new Response(res.body, res);
+      out.headers.set("X-Robots-Tag", "noindex");
+      return out;
+    }
+    return res;
   },
 };
 
