@@ -13,16 +13,31 @@
   const headerH = () => document.querySelector(".site-header").offsetHeight;
   const maxY = () => document.documentElement.scrollHeight - window.innerHeight;
 
-  // Where an anchor lands: the section heading sits just under the header;
-  // #kontakt goes all the way to the bottom of the page.
+  // Where an anchor lands: the section's content starts a comfortable gap under
+  // the header (measured from the section box, so sticky headings don't skew it).
+  // #kontakt: the section top meets the header; on tall screens it fills the view.
+  const GAP = () => Math.round(Math.min(112, window.innerHeight * 0.12));
+  const contentTop = (sec) => sec.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(sec).paddingTop);
   const targetY = (id) => {
     if (id === "#top") return 0;
-    if (id === "#kontakt") return maxY();
     const sec = document.querySelector(id);
     if (!sec) return null;
-    const h = sec.querySelector("h2") || sec;
-    return Math.min(maxY(), Math.max(0, h.getBoundingClientRect().top + window.scrollY - headerH() - 40));
+    const y = id === "#kontakt"
+      ? sec.getBoundingClientRect().top + window.scrollY - headerH()
+      : contentTop(sec) - headerH() - GAP();
+    return Math.min(maxY(), Math.max(0, y));
   };
+  // contact section fills the screen under the header (no strip of the previous section)
+  const contactSec = document.getElementById("kontakt");
+  const footerEl = document.querySelector(".site-footer");
+  const sizeContact = () => {
+    if (!contactSec) return;
+    const h = window.innerHeight - headerH() - (window.innerWidth > 900 ? footerEl.offsetHeight : 0);
+    contactSec.style.minHeight = `${Math.max(0, h)}px`;
+  };
+  sizeContact();
+  window.addEventListener("resize", sizeContact);
+
   let scrollLock = null; // section id kept active while a click-scroll runs
   const scrollToId = (id, done) => {
     const y = targetY(id);
@@ -115,11 +130,10 @@
   }
   const setCurrent = () => {
     if (scrollLock) return;
-    const line = headerH() + 140;
+    const line = window.scrollY + headerH() + GAP() + 48;
     let current = null;
     for (const sec of sections) {
-      const h = sec.querySelector("h2") || sec;
-      if (h.getBoundingClientRect().top <= line) current = sec.id;
+      if (contentTop(sec) <= line) current = sec.id;
     }
     if (window.scrollY >= maxY() - 4) current = sections.at(-1)?.id;
     setActive(current);

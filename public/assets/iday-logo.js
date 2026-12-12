@@ -17,6 +17,7 @@
      --il-solid        logo nad horizontem v klidu                    (#fff)
      --il-glass        výplň skla: světlo pod kurzorem, r,g,b          (223,241,255)
      --il-rim          dolní hrana obrysu skla, r,g,b                  (159,210,255)
+     --il-beam-core    jádro světla v jedničce, r,g,b                  (255,255,255)
      --il-beam         barva světla v jedničce, r,g,b (záře kolem)     (143,196,255)
      --il-beam-amb     dozvuk světla, r,g,b                            (26,107,255)
      --il-foot         logo v patičce v klidu                          (#fff)
@@ -167,7 +168,7 @@
   function beamFor(host, lg, o) {
     if (reduce) return null;
     var cv = document.createElement('canvas'); cv.className = 'il-gl ' + (o.cls || ''); cv.setAttribute('aria-hidden', 'true'); host.insertBefore(cv, host.firstChild);
-    var b = BEAM.create(cv, { w: o.w, trail: o.trail, core: [1, 1, 1], glow: rgb(host, '--il-beam', '143,196,255'), amb: rgb(host, '--il-beam-amb', '26,107,255') });
+    var b = BEAM.create(cv, { w: o.w, trail: o.trail, core: rgb(host, '--il-beam-core', '255,255,255'), glow: rgb(host, '--il-beam', '143,196,255'), amb: rgb(host, '--il-beam-amb', '26,107,255') });
     if (!b) { cv.remove(); return null; }
     function place() { var l = lg.getBoundingClientRect(), h = host.getBoundingClientRect(), B = BEAM.box; cv.style.left = (l.left - h.left + l.width * B.left / 100) + 'px'; cv.style.top = (l.top - h.top + l.height * B.top / 100) + 'px'; cv.style.width = (l.width * B.width / 100) + 'px'; cv.style.height = (l.height * B.height / 100) + 'px'; }
     return { pass: function () { if (!b.busy()) { place(); b.run(448); } } };
